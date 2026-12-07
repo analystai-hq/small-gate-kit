@@ -1,0 +1,93 @@
+# small-gate-kit
+
+**Distill high-volume LLM gates and classifiers into calibrated 278M CPU encoders (`mDeBERTa-v3-base`) with 3-way cascades, circuit breakers, and live shadow auditing.**
+
+Companion model on Hugging Face: **[`ana-labs/chunk-furniture-mdeberta-v1`](https://huggingface.co/ana-labs/chunk-furniture-mdeberta-v1)** (RAG boilerplate vs content filter — `0.9921` locked-test ROC-AUC, `98.75%` live unseen-data accuracy at `0.90/0.10` with **0 wrong deletes** across 1,500 live chunks).
+
+## Why This Exists
+
+Production AI pipelines spend most of their LLM calls on repetitive gating, filtering, and routing ("is this chunk boilerplate?", "is this page worth extracting?", "does this headline match topic X?").
+
+A 278M encoder does **not** need 100% accuracy to replace those calls. Using a **3-way cascade**:
+- **`p >= 0.90`** -> settle positive locally on CPU (\$0)
+- **`p <= 0.10`** -> settle negative locally on CPU (\$0)
+- **`0.10 < p < 0.90`** -> **escalate** the uncertain middle band to your cloud LLM
+
+In production, we run **9 calibrated 278M models inside one 3.8 GB CPU Docker container** covering 400k+ monthly LLM decisions.
+
+```
+Incoming text ──▶ 278M CPU encoder + Temperature Scaling (T)
+                     ├── p >= high  ──▶ settle positive ($0)
+                     ├── p <= low   ──▶ settle negative ($0)
+                     └── middle     ──▶ escalate to cloud LLM (+ log for v2!)
+```
+
+## What's Inside
+
+| Module | Purpose |
+|---|---|
+| `small_gate_kit.dataset` | Document-disjoint stratified splitting with explicit zero-leakage assertions |
+| `small_gate_kit.train` | Soft-KL distillation on `mDeBERTa-v3-base` (FP32 safe, gradient checkpointing, MPS/CUDA/CPU) |
+| `small_gate_kit.calibration` | Held-out Temperature Scaling (NLL minimization), ECE, Brier, and 3-way cascade metrics |
+| `small_gate_kit.serve` | Hardened multi-model CPU FastAPI sidecar (`Dockerfile` + `compose.yml`) |
+| `small_gate_kit.client` | Fail-open Python client with a 5-failure / 60s circuit breaker |
+| `small_gate_kit.shadow` | Idempotent SQLite live shadow auditor for unseen post-export production traffic |
+
+## Quickstart
+
+```bash
+pip install -e ".[train]"
+python examples/quickstart_furniture.py
+```
+
+### Train your own calibrated gate
+Prepare `raw.jsonl` with `{"doc_id": "...", "text": "...", "prob": 0.93}` (continuous teacher probabilities from your LLM logs — Soft-KL distillation produces much better calibration than hard 0/1 labels):
+
+```python
+from pathlib import Path
+from small_gate_kit.dataset import load_jsonl, split_by_document, write_jsonl
+
+rows = load_jsonl(Path("raw.jsonl"))
+splits = split_by_document(rows, group_key="doc_id", val_frac=0.10, test_frac=0.10, seed=42)
+for name, items in splits.items():
+    write_jsonl(Path(f"data/{name}.jsonl"), items)
+```
+
+```bash
+python -m small_gate_kit.train --data-dir data --out-dir runs/v1 --epochs 2 --max-length 384
+```
+
+### Call from your app (fail-open + circuit breaker)
+
+```python
+from small_gate_kit import GateClient
+
+gate = GateClient("http://127.0.0.1:8190", endpoint="/score/furniture", yes_min=0.90, no_max=0.10)
+decision = gate.score({"text": "TITLE: Report\n\nPASSAGE:\nCookie Policy..."})
+
+if decision is not None and decision.settled:
+    use_local_verdict(decision.verdict)  # $0 CPU verdict
+else:
+    call_cloud_llm(...)                  # uncertain middle band or sidecar unavailable
+```
+
+## Hard-Won Production Rules (What Works and What Fails)
+
+1. **Always load `mDeBERTa-v3-base` in FP32 (`dtype=torch.float32`):** DeBERTa-v3 overflows FP16 on backward passes and produces `NaN` loss. Do not INT8-quantize it either (severe accuracy drop).
+2. **Always split by `doc_id` (never random row split):** Splitting chunks/pages of the same document across train and test inflates AUC artificially.
+3. **Know when NOT to distill into a 278M encoder:**
+   - **Multi-page context (`>512` tokens):** If the teacher reads 2–4 prior pages to judge scope, a 384-token encoder literally cannot see the evidence.
+   - **Adversarial entity disambiguation:** When wrong examples share the same keywords, numbers, and geography as right examples (e.g., zero-tolerance source verification), a 278M encoder will over-accept look-alikes. Keep those on larger LLMs.
+4. **Always run post-cutoff shadow mode before activating:** Only score production traffic created *after* your training export timestamp so your live shadow scorecard measures true generalization.
+
+## Running Tests
+
+```bash
+pip install -e ".[dev]"
+ruff check small_gate_kit tests examples
+pytest -q
+```
+
+## License
+
+MIT
