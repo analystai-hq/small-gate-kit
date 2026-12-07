@@ -10,3 +10,4 @@ models/
 runs/
 *.db
 .DS_Store
+uv.lock

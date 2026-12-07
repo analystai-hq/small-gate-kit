@@ -8,7 +8,7 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from small_gate_kit.calibration import softmax_pos
 
-MODEL_ID = "ana-labs/chunk-furniture-mdeberta-v1"
+MODEL_ID = "Bitzuist/chunk-furniture-mdeberta-v1"
 TEMPERATURE = 0.5537
 FURNITURE_MIN = 0.90
 CONTENT_MAX = 0.10
