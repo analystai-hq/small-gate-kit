@@ -9,10 +9,16 @@ description = "Distill high-volume LLM gates and classifiers into calibrated 278
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
+authors = [{ name = "AnalystAI", email = "hello@analystai.ai" }]
 dependencies = [
     "httpx>=0.27.0",
     "numpy>=1.26.0",
 ]
+
+[project.urls]
+Homepage = "https://analystai.ai"
+Repository = "https://github.com/analystai-hq/small-gate-kit"
+Model = "https://huggingface.co/analystai-hq/chunk-furniture-mdeberta-v1"
 
 [project.optional-dependencies]
 train = [

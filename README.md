@@ -2,7 +2,7 @@
 
 **Distill high-volume LLM gates and classifiers into calibrated 278M CPU encoders (`mDeBERTa-v3-base`) with 3-way cascades, circuit breakers, and live shadow auditing.**
 
-Companion model on Hugging Face: **[`Bitzuist/chunk-furniture-mdeberta-v1`](https://huggingface.co/Bitzuist/chunk-furniture-mdeberta-v1)** (RAG boilerplate vs content filter: `0.9921` locked-test ROC-AUC, `98.75%` live unseen-data accuracy at `0.90/0.10` with **0 wrong deletes** across 1,500 live chunks).
+Built by [AnalystAI](https://analystai.ai). Companion model on Hugging Face: **[`analystai-hq/chunk-furniture-mdeberta-v1`](https://huggingface.co/analystai-hq/chunk-furniture-mdeberta-v1)** (RAG boilerplate vs content filter: `0.9921` locked-test ROC-AUC, `98.75%` live unseen-data accuracy at `0.90/0.10` with **0 wrong deletes** across 1,500 live chunks).
 
 ## Why This Exists
 

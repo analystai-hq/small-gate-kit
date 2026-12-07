@@ -1,4 +1,4 @@
-"""Quickstart: run ana-labs/chunk-furniture-mdeberta-v1 on CPU with Temperature Scaling."""
+"""Quickstart: run analystai-hq/chunk-furniture-mdeberta-v1 on CPU with Temperature Scaling."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from small_gate_kit.calibration import softmax_pos
 
-MODEL_ID = "Bitzuist/chunk-furniture-mdeberta-v1"
+MODEL_ID = "analystai-hq/chunk-furniture-mdeberta-v1"
 TEMPERATURE = 0.5537
 FURNITURE_MIN = 0.90
 CONTENT_MAX = 0.10
