@@ -1,14 +1,15 @@
-"""Reproducible 4-way head-to-head benchmark for Bitzuist/chunk-furniture-mdeberta-v1.
+"""Reproducible head-to-head benchmark for analystai-hq/chunk-furniture-mdeberta-v1.
 
 Compares on 387 public web RAG chunks (16 public gov/academic/docs sites, zero proprietary data):
   1. Regex / length heuristic
-  2. Bitzuist/chunk-furniture-mdeberta-v1 (278M CPU, calibrated 90/10 and 95/05 cascades)
-  3. google/gemini-2.5-flash-lite (live API via OpenRouter)
-  4. anthropic/claude-haiku-4.5 (live API via OpenRouter)
-  5. Hybrid cascade: chunk-furniture-mdeberta-v1 @ 90/10 + claude-haiku-4.5 on escalated chunks
+  2. analystai-hq/chunk-furniture-mdeberta-v1 (278M CPU, calibrated 90/10 and 95/05 cascades)
+  3. anthropic/claude-haiku-5.5 (live API via OpenRouter)
+  4. openai/gpt-6-luna (live API via OpenRouter, reasoning effort=none)
+  5. google/gemini-3.5-flash-lite (live API via OpenRouter)
+  6. Hybrid cascade: chunk-furniture-mdeberta-v1 @ 90/10 + claude-haiku-5.5 on escalated chunks
 
-Ground-truth labels are generated once by an independent frontier judge (openai/gpt-4.1) and
-saved to public_web_furniture.jsonl so anyone can re-run or audit every row.
+Ground-truth labels are generated once by an independent frontier judge (anthropic/claude-sonnet-5.5)
+and saved to public_web_furniture.jsonl so anyone can re-run or audit every row.
 """
 
 from __future__ import annotations
@@ -31,9 +32,9 @@ RAW_PATH = BENCH_DIR / "public_web_chunks_raw_500.jsonl"
 LABELED_PATH = BENCH_DIR / "public_web_furniture.jsonl"
 RESULTS_PATH = BENCH_DIR / "furniture_benchmark_results.json"
 
-HF_MODEL = "Bitzuist/chunk-furniture-mdeberta-v1"
+HF_MODEL = "analystai-hq/chunk-furniture-mdeberta-v1"
 HF_TEMP = 0.5537  # calibrated temperature from model card
-JUDGE_MODEL = "openai/gpt-4.1"
+JUDGE_MODEL = "anthropic/claude-sonnet-5.5"
 
 SYSTEM_PROMPT = (
     "You classify web-page RAG chunks into two classes:\n"
@@ -45,11 +46,15 @@ SYSTEM_PROMPT = (
     "Output ONLY the single character 1 or 0 with no explanation."
 )
 
-# Public list prices ($ per 1M input / output tokens)
+# Public OpenRouter list prices as of 2026-12-10 ($ per 1M input / output tokens)
 PRICING = {
-    "google/gemini-2.5-flash-lite": (0.10, 0.40),
-    "anthropic/claude-haiku-4.5": (1.00, 5.00),
+    "anthropic/claude-haiku-5.5": (0.10, 0.50),
+    "openai/gpt-6-luna": (0.10, 0.50),
+    "google/gemini-3.5-flash-lite": (0.30, 2.50),
 }
+
+# Models that default to hidden reasoning tokens unless explicitly disabled
+DISABLE_REASONING_MODELS = {"openai/gpt-6-luna"}
 
 _FURNITURE_KW = re.compile(
     r"(?i)\b(cookie|privacy policy|terms of use|all rights reserved|copyright|©|"
@@ -79,22 +84,23 @@ def heuristic_predict(row: dict) -> int:
 def call_openrouter(model: str, row: dict) -> tuple[int | None, float, int, int]:
     api_key = os.environ["OPENROUTER_API_KEY"]
     user_msg = format_state(row["title"], row["text"]) + "\n\nLabel (1=FURNITURE, 0=CONTENT):"
-    payload = {
+    payload: dict = {
         "model": model,
-        "temperature": 0,
-        "max_tokens": 5,
+        "max_tokens": 16,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_msg},
         ],
     }
+    if model in DISABLE_REASONING_MODELS:
+        payload["reasoning"] = {"effort": "none"}
     req = urllib.request.Request(
         "https://openrouter.ai/api/v1/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
     )
     t0 = time.perf_counter()
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
@@ -105,7 +111,7 @@ def call_openrouter(model: str, row: dict) -> tuple[int | None, float, int, int]
             usage = data.get("usage") or {}
             return pred, ms, int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0))
         except Exception:
-            time.sleep(1.0 * (attempt + 1))
+            time.sleep(1.5 * (attempt + 1))
     return None, 0.0, 0, 0
 
 
@@ -126,7 +132,7 @@ def ensure_ground_truth() -> list[dict]:
         return {**r, "label": pred, "judge_model": JUDGE_MODEL}
 
     labeled: list[dict] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         for res in pool.map(_label_one, raw):
             if res is not None:
                 labeled.append(res)
@@ -197,7 +203,7 @@ def eval_api_model(name: str, rows: list[dict]) -> tuple[np.ndarray, dict]:
         p, ms, it, ot = call_openrouter(name, r)
         return idx, p, ms, it, ot
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         for idx, p, ms, it, ot in pool.map(_run, enumerate(rows)):
             if p is not None:
                 preds[idx] = p
@@ -254,11 +260,12 @@ def main() -> None:
         "cost_per_1m_usd": 0.0,
     }
 
-    # 3 & 4. Live API LLMs
-    gem_preds, res_gem = eval_api_model("google/gemini-2.5-flash-lite", rows)
-    haiku_preds, res_haiku = eval_api_model("anthropic/claude-haiku-4.5", rows)
+    # 3, 4 & 5. Live API LLMs (Dec 2026 fast tier across Anthropic, OpenAI, Google)
+    haiku_preds, res_haiku = eval_api_model("anthropic/claude-haiku-5.5", rows)
+    luna_preds, res_luna = eval_api_model("openai/gpt-6-luna", rows)
+    gem_preds, res_gem = eval_api_model("google/gemini-3.5-flash-lite", rows)
 
-    # 5. Hybrid cascade: small model @ 90/10 + claude-haiku-4.5 on escalated middle band
+    # 6. Hybrid cascade: small model @ 90/10 + claude-haiku-5.5 on escalated middle band
     hyb_pred = np.where(m90, (probs >= 0.90).astype(np.int64), np.where(haiku_preds >= 0, haiku_preds, 0))
     esc_frac = float((~m90).mean())
     res_hybrid = {
@@ -281,9 +288,10 @@ def main() -> None:
             "chunk_furniture_v1_all": sm_50,
             "chunk_furniture_v1_90_10": sm_90,
             "chunk_furniture_v1_95_05": sm_95,
-            "gemini_2_5_flash_lite": res_gem,
-            "claude_haiku_4_5": res_haiku,
-            "hybrid_cascade_90_10_plus_haiku": res_hybrid,
+            "claude_haiku_5_5": res_haiku,
+            "gpt_6_luna": res_luna,
+            "gemini_3_5_flash_lite": res_gem,
+            "hybrid_cascade_90_10_plus_haiku_5_5": res_hybrid,
         },
     }
     RESULTS_PATH.write_text(json.dumps(out, indent=2), encoding="utf-8")

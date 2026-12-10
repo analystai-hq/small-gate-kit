@@ -24,19 +24,22 @@ Incoming text ──▶ 278M CPU encoder + Temperature Scaling (T)
 
 ## Public Out-of-Domain Benchmark (`chunk-furniture-mdeberta-v1`)
 
-Reproducible head-to-head on **387 public web RAG chunks** from 16 public government, academic, and open-source sites (`python.org`, `pytorch.org`, `huggingface.co`, `wikipedia`, `mit.edu`, `stanford.edu`, `worldbank.org`, `imf.org`, `w3c.org`, `ietf.org`, `apache.org`, `mozilla.org`, `github.com`; zero proprietary data), graded against an independent `openai/gpt-4.1` judge (`35.7%` furniture). Dataset and script live in [`benchmarks/`](benchmarks/).
+Reproducible head-to-head on **353 public web RAG chunks** from 16 public government, academic, and open-source sites (`python.org`, `pytorch.org`, `huggingface.co`, `wikipedia`, `mit.edu`, `stanford.edu`, `worldbank.org`, `imf.org`, `w3c.org`, `ietf.org`, `apache.org`, `mozilla.org`, `github.com`; zero proprietary data), graded against an independent **`anthropic/claude-sonnet-5.5`** frontier judge (`48.7%` furniture). Dataset and script live in [`benchmarks/`](benchmarks/).
 
 | System | Coverage | Accuracy | Wrong Deletes | Mean Latency | Cost / 1M Chunks |
 |---|---:|---:|---:|---:|---:|
-| Regex / length heuristic | 100.0% | 79.84% | 29 | 0.03 ms | $0.00 |
-| **`chunk-furniture-v1` (278M CPU, `50/50`)** | 100.0% | 81.40% | 21 | **36.5 ms** | **$0.00** |
-| **`chunk-furniture-v1` (`90/10` settled band)** | **77.8%** | **89.37%** | **6** | **36.5 ms** | **$0.00** |
-| **`chunk-furniture-v1` (`95/05` settled band)** | **67.7%** | **91.22%** | **2** | **36.5 ms** | **$0.00** |
-| `gemini-2.5-flash-lite` (live API) | 100.0% | 89.92% | 10 | 929.0 ms | $20.94 |
-| `claude-haiku-4.5` (live API) | 100.0% | 86.30% | 32 | 1,368.1 ms | $256.06 |
-| **Hybrid (`v1 @ 90/10` + `claude-haiku-4.5` on 22.2%)** | 100.0% | 86.30% | 18 | 340.5 ms | **$56.90 (-77.8%)** |
+| Regex / length heuristic | 100.0% | 78.19% | 7 | 0.03 ms | $0.00 |
+| **`chunk-furniture-v1` (278M CPU, `50/50`)** | 100.0% | 79.89% | 2 | **51.0 ms** | **$0.00** |
+| **`chunk-furniture-v1` (`90/10` settled band)** | **77.6%** | **85.04%** | **0** | **51.0 ms** | **$0.00** |
+| **`chunk-furniture-v1` (`95/05` settled band)** | **68.6%** | **87.60%** | **0** | **51.0 ms** | **$0.00** |
+| `openai/gpt-6-luna` (live API, `reasoning=none`) | 100.0% | 86.69% | 2 | 1,993.9 ms | $22.75 |
+| `anthropic/claude-haiku-5.5` (live API)* | 92.6% | 96.33% | 8 | 1,061.1 ms | $36.23 |
+| `google/gemini-3.5-flash-lite` (live API) | 100.0% | 93.77% | 11 | 1,179.7 ms | $63.59 |
+| **Hybrid (`v1 @ 90/10` + `claude-haiku-5.5` on 22.4%)** | 100.0% | 85.27% | **4** | 288.5 ms | **$8.11 (-77.6%)** |
 
-Even **zero-shot out-of-domain** (ROC-AUC `0.9176` vs `0.9921` in-domain), the calibrated `95/05` band beats both API LLMs on accuracy (`91.22%`) and wrong deletes (`2` vs `10` / `32`) while running **25x–37x faster** at $0 marginal cost. Reproduce with:
+*\*`claude-haiku-5.5` shares the same lab family as the `claude-sonnet-5.5` judge and returned 26 empty replies (`327/353` settled) on OpenRouter.*
+
+Even **zero-shot out-of-domain** (ROC-AUC **`0.9664`** vs `0.9921` in-domain), the calibrated `90/10` and `95/05` bands achieve **0 wrong deletes** (vs `2`, `8`, and `11` for GPT-6 Luna, Claude Haiku 5.5, and Gemini 3.5 Flash-Lite), beat `gpt-6-luna` on accuracy (`87.60%` vs `86.69%`), run **21x–39x faster** on CPU at $0 marginal cost, and cut Haiku spend by **77.6%** in hybrid cascade mode. Reproduce with:
 
 ```bash
 OPENROUTER_API_KEY=... python benchmarks/run_furniture_benchmark.py
