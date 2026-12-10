@@ -22,6 +22,26 @@ Incoming text ──▶ 278M CPU encoder + Temperature Scaling (T)
                      └── middle     ──▶ escalate to cloud LLM (+ log for v2!)
 ```
 
+## Public Out-of-Domain Benchmark (`chunk-furniture-mdeberta-v1`)
+
+Reproducible head-to-head on **387 public web RAG chunks** from 16 public government, academic, and open-source sites (`python.org`, `pytorch.org`, `huggingface.co`, `wikipedia`, `mit.edu`, `stanford.edu`, `worldbank.org`, `imf.org`, `w3c.org`, `ietf.org`, `apache.org`, `mozilla.org`, `github.com`; zero proprietary data), graded against an independent `openai/gpt-4.1` judge (`35.7%` furniture). Dataset and script live in [`benchmarks/`](benchmarks/).
+
+| System | Coverage | Accuracy | Wrong Deletes | Mean Latency | Cost / 1M Chunks |
+|---|---:|---:|---:|---:|---:|
+| Regex / length heuristic | 100.0% | 79.84% | 29 | 0.03 ms | $0.00 |
+| **`chunk-furniture-v1` (278M CPU, `50/50`)** | 100.0% | 81.40% | 21 | **36.5 ms** | **$0.00** |
+| **`chunk-furniture-v1` (`90/10` settled band)** | **77.8%** | **89.37%** | **6** | **36.5 ms** | **$0.00** |
+| **`chunk-furniture-v1` (`95/05` settled band)** | **67.7%** | **91.22%** | **2** | **36.5 ms** | **$0.00** |
+| `gemini-2.5-flash-lite` (live API) | 100.0% | 89.92% | 10 | 929.0 ms | $20.94 |
+| `claude-haiku-4.5` (live API) | 100.0% | 86.30% | 32 | 1,368.1 ms | $256.06 |
+| **Hybrid (`v1 @ 90/10` + `claude-haiku-4.5` on 22.2%)** | 100.0% | 86.30% | 18 | 340.5 ms | **$56.90 (-77.8%)** |
+
+Even **zero-shot out-of-domain** (ROC-AUC `0.9176` vs `0.9921` in-domain), the calibrated `95/05` band beats both API LLMs on accuracy (`91.22%`) and wrong deletes (`2` vs `10` / `32`) while running **25x–37x faster** at $0 marginal cost. Reproduce with:
+
+```bash
+OPENROUTER_API_KEY=... python benchmarks/run_furniture_benchmark.py
+```
+
 ## What's Inside
 
 | Module | Purpose |
