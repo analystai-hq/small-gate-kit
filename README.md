@@ -1,8 +1,14 @@
 # small-gate-kit
 
-**Distill high-volume LLM gates and classifiers into calibrated 278M CPU encoders (`mDeBERTa-v3-base`) with 3-way cascades, circuit breakers, and live shadow auditing.**
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](pyproject.toml)
+[![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-chunk--furniture--mdeberta--v1-yellow)](https://huggingface.co/analystai-hq/chunk-furniture-mdeberta-v1)
+
+**Distill high-volume LLM gates and cloud decision APIs into calibrated 278M CPU encoders (`mDeBERTa-v3-base`) with 3-way cascades, circuit breakers, and live shadow auditing.**
 
 Built by [AnalystAI](https://analystai.ai) with [ANA Studio](https://anastudio.co). Companion model on Hugging Face: **[`analystai-hq/chunk-furniture-mdeberta-v1`](https://huggingface.co/analystai-hq/chunk-furniture-mdeberta-v1)** (RAG boilerplate vs content filter: `0.9921` locked-test ROC-AUC, `98.75%` live unseen-data accuracy at `0.90/0.10` with **0 wrong deletes** across 1,500 live chunks).
+
+![Live Shadow Audit — 1,500 unseen chunks](docs/images/live_shadow_audit_1500.png)
 
 ## Why This Exists (Even Dedicated Decision APIs Tax You at Scale)
 
@@ -19,6 +25,10 @@ A 278M encoder does **not** need 100% accuracy to replace those calls. Using a *
 - **`0.10 < p < 0.90`** -> **escalate** the uncertain middle band to your cloud LLM or decision API
 
 In production, we run **7 active calibrated 278M models inside one CPU Docker container** covering 265k+ monthly decisions on a flat ~$20/mo CPU footprint — zero rate limits, zero daily ceilings, and zero data leaving the box.
+
+![Observed 30-day Decision API vs CPU Cost at Scale](docs/images/decision_api_cost_at_scale.png)
+
+> **When to use this vs `trafilatura` / regex:** For stripping raw English HTML alone, use `trafilatura`. `chunk-furniture-mdeberta-v1` runs on **plain text chunks** from any source (PDFs, OCR, Word docs, messy post-extraction web chunks, multilingual sites) with a calibrated safety net (`0` wrong deletes), and serves as a zero-client-data blueprint for distilling any semantic gate in your pipeline.
 
 ```
 Incoming text ──▶ 278M CPU encoder + Temperature Scaling (T)

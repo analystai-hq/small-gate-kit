@@ -239,7 +239,7 @@ def main() -> None:
     h_ms = (time.perf_counter() - t0) * 1000.0 / len(rows)
     res_heur = {**eval_binary(y, h_pred), "mean_ms": round(h_ms, 3), "cost_per_1m_usd": 0.0}
 
-    # 2. Small model (Bitzuist/chunk-furniture-mdeberta-v1 on CPU)
+    # 2. Small model (analystai-hq/chunk-furniture-mdeberta-v1 on CPU)
     probs, sm_ms = score_small_model(rows)
     sm_auc = round(float(roc_auc_score(y, probs)), 4)
     sm_50 = {
