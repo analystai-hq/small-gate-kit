@@ -4,16 +4,21 @@
 
 Built by [AnalystAI](https://analystai.ai) with [ANA Studio](https://anastudio.co). Companion model on Hugging Face: **[`analystai-hq/chunk-furniture-mdeberta-v1`](https://huggingface.co/analystai-hq/chunk-furniture-mdeberta-v1)** (RAG boilerplate vs content filter: `0.9921` locked-test ROC-AUC, `98.75%` live unseen-data accuracy at `0.90/0.10` with **0 wrong deletes** across 1,500 live chunks).
 
-## Why This Exists
+## Why This Exists (Even Dedicated Decision APIs Tax You at Scale)
 
-Production AI pipelines spend most of their LLM calls on repetitive gating, filtering, and routing ("is this chunk boilerplate?", "is this page worth extracting?", "does this headline match topic X?").
+Production AI pipelines spend most of their calls on repetitive sorting and gating ("is this chunk boilerplate?", "is this page worth OCR?", "does this document match this entity?").
+
+Teams often assume cheap fast LLMs ($0.10/M) or dedicated cloud decision APIs (`gemini-decision-1`, `pplx-decider`) solve this. At scale, three hidden taxes still hit you:
+- **Per-call spend adds up fast:** Across 427k live production calls in 30 days, even dedicated decision APIs cost **$49.52–$135.64 per 1M calls** (`pplx-decider` and `gemini-decision-1`), while fast chat LLMs cost **$23–$64 per 1M chunks** on web RAG text. Multiply across 8–10 pipeline gates and repetitive sorting becomes a recurring $500–$3,000/mo bill.
+- **Latency and ceilings:** Cloud decision APIs take **250–450 ms** over the network and hit daily budget ceilings or prepayment cutoffs; fast chat LLMs take **1,000–2,000 ms** and return silent empty replies under load.
+- **The DIY Teacher-to-Student loop:** Use a cloud decision API or frontier LLM as your **teacher** to log your first 5k–15k soft probabilities, then distill a calibrated 278M CPU encoder in an afternoon with this kit.
 
 A 278M encoder does **not** need 100% accuracy to replace those calls. Using a **3-way cascade**:
-- **`p >= 0.90`** -> settle positive locally on CPU (\$0)
-- **`p <= 0.10`** -> settle negative locally on CPU (\$0)
-- **`0.10 < p < 0.90`** -> **escalate** the uncertain middle band to your cloud LLM
+- **`p >= 0.90`** -> settle positive locally on CPU ($0, ~51 ms)
+- **`p <= 0.10`** -> settle negative locally on CPU ($0, ~51 ms)
+- **`0.10 < p < 0.90`** -> **escalate** the uncertain middle band to your cloud LLM or decision API
 
-In production, we run **9 calibrated 278M models inside one 3.8 GB CPU Docker container** covering 400k+ monthly LLM decisions.
+In production, we run **7 active calibrated 278M models inside one CPU Docker container** covering 265k+ monthly decisions on a flat ~$20/mo CPU footprint — zero rate limits, zero daily ceilings, and zero data leaving the box.
 
 ```
 Incoming text ──▶ 278M CPU encoder + Temperature Scaling (T)
