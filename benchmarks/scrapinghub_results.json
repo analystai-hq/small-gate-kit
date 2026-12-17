@@ -1,0 +1,76 @@
+{
+  "benchmark": "scrapinghub/article-extraction-benchmark",
+  "pages": 181,
+  "total_chunks": 2697,
+  "device": "mps",
+  "ms_per_chunk": 22.76,
+  "temperature": 0.553668,
+  "settled_90_10": {
+    "count": 2419,
+    "pct": 0.8969,
+    "dropped_ge_90": 861,
+    "kept_le_10": 1558,
+    "dropped_ge_50": 1016
+  },
+  "results": {
+    "raw_html_chunks (no gate)": {
+      "f1": 0.6689,
+      "precision": 0.506,
+      "recall": 0.9863,
+      "accuracy": 0.0
+    },
+    "chunk_furniture_v1 (p<0.90 conservative)": {
+      "f1": 0.8502,
+      "precision": 0.7685,
+      "recall": 0.9512,
+      "accuracy": 0.0055
+    },
+    "chunk_furniture_v1 (p<0.50)": {
+      "f1": 0.8552,
+      "precision": 0.8225,
+      "recall": 0.8907,
+      "accuracy": 0.0055
+    },
+    "chunk_furniture_v1 (p<0.20 strict)": {
+      "f1": 0.8537,
+      "precision": 0.8526,
+      "recall": 0.8548,
+      "accuracy": 0.0055
+    },
+    "ref:beautifulsoup": {
+      "version": "4.13.5",
+      "f1": 0.6649,
+      "precision": 0.4995,
+      "recall": 0.9942,
+      "accuracy": 0.0
+    },
+    "ref:boilerpipe": {
+      "version": "",
+      "f1": 0.8596,
+      "precision": 0.8497,
+      "recall": 0.8698,
+      "accuracy": 0.0055
+    },
+    "ref:dragnet": {
+      "version": "",
+      "f1": 0.9068,
+      "precision": 0.9251,
+      "recall": 0.8891,
+      "accuracy": 0.221
+    },
+    "ref:readability": {
+      "version": "0.8.4.1",
+      "f1": 0.9223,
+      "precision": 0.9133,
+      "recall": 0.9315,
+      "accuracy": 0.3149
+    },
+    "ref:trafilatura": {
+      "version": "2.0.0",
+      "f1": 0.9575,
+      "precision": 0.9383,
+      "recall": 0.9775,
+      "accuracy": 0.2928
+    }
+  }
+}

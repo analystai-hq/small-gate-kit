@@ -60,6 +60,22 @@ Even **zero-shot out-of-domain** (ROC-AUC **`0.9664`** vs `0.9921` in-domain), t
 OPENROUTER_API_KEY=... python benchmarks/run_furniture_benchmark.py
 ```
 
+### Independent Public Benchmark: ScrapingHub (Zyte) Article Extraction (`181` Pages)
+
+Zero-shot evaluation (no fine-tuning, no HTML DOM tags) on the [ScrapingHub Article Extraction Benchmark](https://github.com/scrapinghub/article-extraction-benchmark) (`181` real public web pages, `2,697` plain-text chunks), scored with ScrapingHub's official 4-gram shingle evaluator (`benchmarks/eval_scrapinghub.py`, `22.8 ms/chunk` on M2 Pro):
+
+| Method | Uses HTML DOM? | F1 | Precision | Recall |
+|---|---|---:|---:|---:|
+| Raw plain-text chunks (no gate) | No | 0.669 | 0.506 | 0.986 |
+| `beautifulsoup` (plain text) | No | 0.665 | 0.500 | 0.994 |
+| **`chunk-furniture-v1` (`p < 0.90`, conservative)** | **No (text only)** | **0.850** | **0.769** | **0.951** |
+| **`chunk-furniture-v1` (`p < 0.50`)** | **No (text only)** | **0.855** | **0.823** | **0.891** |
+| `boilerpipe` (DOM) | Yes | 0.860 | 0.850 | 0.870 |
+| `readability` (DOM) | Yes | 0.922 | 0.913 | 0.932 |
+| `trafilatura` (DOM) | Yes | 0.958 | 0.938 | 0.978 |
+
+**Honest takeaway:** If you still have raw HTML for a standard news article, DOM extractors like `trafilatura` (`0.958` F1) win. Once HTML is already gone (Firecrawl/Jina Markdown, Playwright `innerText`, PDF-to-text, or existing vector-DB chunks), DOM extractors cannot run. On plain text alone, `chunk-furniture-mdeberta-v1` lifts F1 by **`+18.6` points (`0.669 -> 0.855`)**, settles **`89.7%`** of chunks at `90/10`, and keeps **`95.1%` recall** at the conservative `p < 0.90` threshold.
+
 ## What's Inside
 
 | Module | Purpose |
