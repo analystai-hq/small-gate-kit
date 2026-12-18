@@ -76,6 +76,21 @@ Zero-shot evaluation (no fine-tuning, no HTML DOM tags) on the [ScrapingHub Arti
 
 **Honest takeaway:** If you still have raw HTML for a standard news article, DOM extractors like `trafilatura` (`0.958` F1) win. Once HTML is already gone (Firecrawl/Jina Markdown, Playwright `innerText`, PDF-to-text, or existing vector-DB chunks), DOM extractors cannot run. On plain text alone, `chunk-furniture-mdeberta-v1` lifts F1 by **`+18.6` points (`0.669 -> 0.855`)**, settles **`89.7%`** of chunks at `90/10`, and keeps **`95.1%` recall** at the conservative `p < 0.90` threshold.
 
+## Public Benchmark #2: SEC 10-K Page Gate (`finpdf-sec-page-gate-v1`) on Patronus FinanceBench
+
+Companion model on Hugging Face: **[`analystai-hq/finpdf-sec-page-gate-v1`](https://huggingface.co/analystai-hq/finpdf-sec-page-gate-v1)** (`0.9842` company-disjoint locked-test ROC-AUC, `74.2% @ 100.00%` at `95/05`, `0` fp / `0` fn; trained in `22.5 min` on a laptop RTX 3050 for ~$0.65 in teacher API calls).
+
+Zero-shot evaluation (`benchmarks/eval_financebench.py`) across **all `12,013` pages of all `84` public SEC 10-K/10-Q/8-K PDFs** in [Patronus FinanceBench](https://github.com/patronus-ai/financebench) (**33 completely unseen S&P 500 companies**, `0` company overlap and `0` document overlap with training):
+
+| Skip Threshold | Pages Skipped (`12,013` total) | Financial Metrics Recall (`metrics-generated`, `n=69`) | Novel QA Recall (`n=46`) | Qualitative Prose Recall (`n=57`) | Overall Gold Recall (`n=168`) |
+|---|---:|---:|---:|---:|---:|
+| `p < 0.05` (ultra-safe) | `6,189` (**51.5%**) | **69 / 69 (100.0%)** | 41 / 46 (89.1%) | 44 / 57 (77.2%) | 151 / 168 (89.9%) |
+| `p < 0.10` (`90/10` band) | `6,548` (**54.5%**) | **69 / 69 (100.0%)** | 38 / 46 (82.6%) | 42 / 57 (73.7%) | 146 / 168 (86.9%) |
+| `p < 0.25` | `7,081` (**58.9%**) | **69 / 69 (100.0%)** | 36 / 46 (78.3%) | 41 / 57 (71.9%) | 143 / 168 (85.1%) |
+| `p < 0.50` | `7,665` (**63.8%**) | **69 / 69 (100.0%)** | 34 / 46 (73.9%) | 39 / 57 (68.4%) | 139 / 168 (82.7%) |
+
+**Honest takeaway:** Every single `metrics-generated` gold page (income statements, balance sheets, cash flows, capex, debt, margins, segment tables) was kept (**69 / 69 = 100.0%**) even while skipping **63.8%** of all SEC filing pages before Vision/OCR. The skipped `domain-relevant` / `novel-generated` gold pages are pure qualitative prose or cover pages (such as a Form 10-K cover page or Item 1 Business narrative), which standard text search handles without Vision.
+
 ## What's Inside
 
 | Module | Purpose |
