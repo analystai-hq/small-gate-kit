@@ -95,7 +95,7 @@ def main() -> None:
         device = torch.device("cpu")
     tok = load_tokenizer(args.model_dir)
     model = AutoModelForSequenceClassification.from_pretrained(
-        args.model_dir, dtype=torch.float32
+        args.model_dir, torch_dtype=torch.float32
     ).to(device)
     model.eval()
 

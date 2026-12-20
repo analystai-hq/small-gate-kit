@@ -80,16 +80,19 @@ Zero-shot evaluation (no fine-tuning, no HTML DOM tags) on the [ScrapingHub Arti
 
 Companion model on Hugging Face: **[`analystai-hq/finpdf-sec-page-gate-v1`](https://huggingface.co/analystai-hq/finpdf-sec-page-gate-v1)** (`0.9842` company-disjoint locked-test ROC-AUC, `74.2% @ 100.00%` at `95/05`, `0` fp / `0` fn; trained in `22.5 min` on a laptop RTX 3050 for ~$0.65 in teacher API calls).
 
-Zero-shot evaluation (`benchmarks/eval_financebench.py`) across **all `12,013` pages of all `84` public SEC 10-K/10-Q/8-K PDFs** in [Patronus FinanceBench](https://github.com/patronus-ai/financebench) (**33 completely unseen S&P 500 companies**, `0` company overlap and `0` document overlap with training):
+Zero-shot evaluation (`benchmarks/build_financebench_pages.py` + `benchmarks/eval_financebench.py`) across **all `12,013` pages of all `84` public SEC 10-K/10-Q/8-K PDFs** in [Patronus FinanceBench](https://github.com/patronus-ai/financebench) (**33 completely unseen S&P 500 companies**, `0` company overlap and `0` document overlap with training), compared honestly against a number-density + financial-keyword regex baseline:
 
-| Skip Threshold | Pages Skipped (`12,013` total) | Financial Metrics Recall (`metrics-generated`, `n=69`) | Novel QA Recall (`n=46`) | Qualitative Prose Recall (`n=57`) | Overall Gold Recall (`n=168`) |
+| Method / Threshold | Pages Skipped (`12,013` total) | Overall Gold Recall (`n=168`)* | Financial Metrics Recall (`n=69`) | Novel QA (`n=46`) | Qualitative Prose (`n=57`) |
 |---|---:|---:|---:|---:|---:|
-| `p < 0.05` (ultra-safe) | `6,189` (**51.5%**) | **69 / 69 (100.0%)** | 41 / 46 (89.1%) | 44 / 57 (77.2%) | 151 / 168 (89.9%) |
-| `p < 0.10` (`90/10` band) | `6,548` (**54.5%**) | **69 / 69 (100.0%)** | 38 / 46 (82.6%) | 42 / 57 (73.7%) | 146 / 168 (86.9%) |
-| `p < 0.25` | `7,081` (**58.9%**) | **69 / 69 (100.0%)** | 36 / 46 (78.3%) | 41 / 57 (71.9%) | 143 / 168 (85.1%) |
-| `p < 0.50` | `7,665` (**63.8%**) | **69 / 69 (100.0%)** | 34 / 46 (73.9%) | 39 / 57 (68.4%) | 139 / 168 (82.7%) |
+| Regex baseline (`score < 10`) | `6,175` (51.4%) | 149 / 168 (88.7%) | 69 / 69 (100.0%) | - | - |
+| **`finpdf-sec-page-gate-v1` (`p < 0.05`)** | `6,189` (**51.5%**) | **151 / 168 (89.9%)** | **69 / 69 (100.0%)** | 41 / 46 (89.1%) | 44 / 57 (77.2%) |
+| **`finpdf-sec-page-gate-v1` (`p < 0.10`)** | `6,548` (**54.5%**) | 146 / 168 (86.9%) | **69 / 69 (100.0%)** | 38 / 46 (82.6%) | 42 / 57 (73.7%) |
+| Regex baseline (`score < 20`) | `7,446` (62.0%) | 140 / 168 (83.3%) | 69 / 69 (100.0%) | - | - |
+| **`finpdf-sec-page-gate-v1` (`p < 0.50`)** | `7,665` (**63.8%**) | 139 / 168 (82.7%) | **69 / 69 (100.0%)** | 34 / 46 (73.9%) | 39 / 57 (68.4%) |
 
-**Honest takeaway:** Every single `metrics-generated` gold page (income statements, balance sheets, cash flows, capex, debt, margins, segment tables) was kept (**69 / 69 = 100.0%**) even while skipping **63.8%** of all SEC filing pages before Vision/OCR. The skipped `domain-relevant` / `novel-generated` gold pages are pure qualitative prose or cover pages (such as a Form 10-K cover page or Item 1 Business narrative), which standard text search handles without Vision.
+*\*Four gold pages serve as evidence for questions of multiple types, so sub-category counts (`69 + 46 + 57 = 172`) sum to more than `168` unique gold pages.*
+
+**Honest takeaway:** On clean English SEC 10-Ks, a strong number-density + keyword regex already achieves `69/69 (100%)` metrics recall at `51% to 62%` skip (`finpdf-sec-page-gate-v1` edges it out by `+1.2%` overall recall at `51.5%` skip). If you only triage English 10-Ks with a hard binary rule, start with a regex. Where a calibrated 278M `mDeBERTa-v3` gate earns its keep is: (1) **calibrated probabilities + 3-way cascades** (`yes / no / escalate`) instead of arbitrary heuristic scores, (2) **multilingual / non-USD filings**, and (3) **semantic domain-specific triage** (separating specific financial table types where regex sees identical numbers).
 
 ## What's Inside
 
